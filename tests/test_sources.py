@@ -3,6 +3,7 @@ import pytest
 from src.sources.base import StoreType
 from src.sources.momo import parse_momo_search_results
 from src.sources.pchome import parse_pchome_search_results
+from src.sources.registry import PLATFORM_CATALOG, build_adapters
 from src.sources.taobao_1688 import Alibaba1688Adapter, TaobaoAdapter
 
 
@@ -57,3 +58,11 @@ async def test_reserved_1688_taobao_adapters():
     await Alibaba1688Adapter().search('藍牙耳機')
   with pytest.raises(NotImplementedError):
     await TaobaoAdapter().search('藍牙耳機')
+
+
+def test_platform_registry_multiselect():
+  adapters = build_adapters(['pchome24h', 'momo', 'iherb', 'amazon_jp'])
+  assert [a.platform_name for a in adapters] == ['pchome24h', 'momo', 'iherb', 'amazon_jp']
+  assert 'pinduoduo' in PLATFORM_CATALOG
+  assert 'jd' in PLATFORM_CATALOG
+

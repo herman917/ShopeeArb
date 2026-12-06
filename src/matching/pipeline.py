@@ -10,8 +10,7 @@ from src.matching.image_hash import compute_image_phash_from_url, phash_distance
 from src.matching.llm_verifier import LLMProductVerifier, rule_based_fallback_verify
 from src.matching.sanitizer import check_blacklist, clean_shopee_title
 from src.sources.base import BaseSourceAdapter, SourceCandidate
-from src.sources.momo import MomoAdapter
-from src.sources.pchome import PChome24hAdapter
+from src.sources.registry import PLATFORM_CATALOG, build_adapters
 
 
 def _upsert_source_product(
@@ -60,9 +59,10 @@ async def run_matching_pipeline(
   config: AppConfig,
   env: EnvSettings,
   adapters: List[BaseSourceAdapter] | None = None,
+  selected_platforms: List[str] | None = None,
 ) -> int:
   """執行跨平台商品比對管線 (Step 1~4) 並寫入符合門檻的套利標的"""
-  active_adapters = adapters or [PChome24hAdapter(), MomoAdapter()]
+  active_adapters = adapters or build_adapters(selected_platforms)
   verifier = LLMProductVerifier(env) if config.matching.enable_llm_verification else None
 
   products = session.query(ShopeeProduct).all()
@@ -116,13 +116,23 @@ async def run_matching_pipeline(
         if not cand.in_stock:
           continue
 
-        # Step 3a: 價格合理性初篩
-        price_ratio = cand.price_twd / sku.price_twd
+        # Step 3a: 價格合理性初篩 (依貨源平台幣別換算台幣)
+        meta = PLATFORM_CATALOG.get(cand.platform)
+        fx_override = meta.default_fx_rate if meta and cand.currency != 'TWD' else None
+        ship_override = meta.default_shipping_twd if meta and meta.default_shipping_twd > 0 else None
+        cand_twd = cand.price_twd * (fx_override or 1.0)
+        price_ratio = cand_twd / sku.price_twd
         if not (config.matching.min_price_ratio <= price_ratio <= config.matching.max_price_ratio):
           continue
 
         # 先試算淨利，若未達目標淨利率則不必浪費 LLM token
-        profit = calculate_net_profit(sku.price_twd, cand.price_twd, config.costs)
+        profit = calculate_net_profit(
+          sku.price_twd,
+          cand.price_twd,
+          config.costs,
+          fx_rate_override=fx_override,
+          cross_border_shipping_override=ship_override,
+        )
         if profit.estimated_net_margin_pct < config.filters.target_profit_margin_pct:
           continue
 

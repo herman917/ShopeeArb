@@ -21,6 +21,7 @@ from src.db.models import ArbitrageMatch, ShopeeProduct, ShopeeSKU, SourceProduc
 from src.db.session import db_session, init_db
 from src.matching.pipeline import run_matching_pipeline
 from src.scheduler.recheck import recheck_matches_async
+from src.sources.registry import PLATFORM_CATALOG
 
 
 def _inject_mobile_css() -> None:
@@ -131,6 +132,13 @@ def main() -> None:
 
   # 1. 首頁：篩選與成本參數 (手機直向友善)
   with st.expander('篩選與成本參數', expanded=True):
+    platform_options = list(PLATFORM_CATALOG.keys())
+    selected_platforms = st.multiselect(
+      '貨源平台（可複選）',
+      options=platform_options,
+      default=['pchome24h', 'momo'],
+      format_func=lambda k: PLATFORM_CATALOG[k].label,
+    )
     min_margin = st.slider(
       '目標真實淨利率門檻 (%)',
       min_value=0.0,
@@ -228,10 +236,14 @@ def main() -> None:
         st.error(f'匯入失敗：{exc}')
 
     if st.button('一鍵載入範例並試跑比對', use_container_width=True):
-      with st.spinner('正在載入範例商品並即時比對 PChome 24h / momo...'):
+      with st.spinner('正在載入範例商品並即時比對所選貨源平台...'):
         loaded_cnt = load_demo_shopee_items()
         with db_session() as session:
-          matched_cnt = asyncio.run(run_matching_pipeline(session, config, env))
+          matched_cnt = asyncio.run(
+            run_matching_pipeline(
+              session, config, env, selected_platforms=selected_platforms
+            )
+          )
       st.success(f'已載入 {loaded_cnt} 筆範例蝦皮商品，完成比對 {matched_cnt} 筆標的')
       st.rerun()
 
@@ -240,7 +252,11 @@ def main() -> None:
       if st.button('執行比對管線', use_container_width=True):
         with st.spinner('正在比對貨源與計算淨利...'):
           with db_session() as session:
-            updated = asyncio.run(run_matching_pipeline(session, config, env))
+            updated = asyncio.run(
+              run_matching_pipeline(
+                session, config, env, selected_platforms=selected_platforms
+              )
+            )
         st.success(f'比對完成，更新 {updated} 筆套利標的')
     with op_col2:
       if st.button('Re-check 價格庫存', use_container_width=True):
@@ -274,6 +290,8 @@ def main() -> None:
 
   records = []
   for match, sku, prod, src in rows:
+    if selected_platforms and src.platform not in selected_platforms:
+      continue
     if not (min_price <= sku.price_twd <= max_price):
       continue
     if prod.rating < min_rating or prod.monthly_sold_est < min_monthly_sales:
