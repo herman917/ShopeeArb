@@ -1,0 +1,78 @@
+# 蝦皮選品與跨平台套利監控系統設定檔
+
+database:
+  url: 'sqlite:///./arbitrage.db'
+
+# 動態篩選器設定
+filters:
+  # 單價區間 (TWD)，支援多組區間
+  price_ranges:
+    - label: '<1000'
+      min: 0
+      max: 999
+    - label: '1000-2000'
+      min: 1000
+      max: 2000
+    - label: '2000-3000'
+      min: 2000
+      max: 3000
+    - label: '>3000'
+      min: 3001
+      max: 999999
+  active_price_range_labels:
+    - '1000-2000'
+    - '2000-3000'
+
+  # 目標真實淨利率門檻 (%)
+  target_profit_margin_pct: 15.0
+
+  # 蝦皮商品品質過濾
+  shopee_quality:
+    enable_rating_filter: true
+    min_rating: 4.5
+    min_monthly_sales: 100
+
+# 防假冒品與貨源品質機制
+anti_counterfeit:
+  # 關鍵字黑名單 (出現在標題或規格中即排除)
+  keyword_blacklist:
+    - '平替'
+    - '原單'
+    - '散裝'
+    - '工廠直出'
+    - '無盒'
+    - '高仿'
+    - '同款'
+    - 'A貨'
+    - '剪標'
+    - '尾單'
+  # 優先或僅限官方/自營/商城貨源
+  prefer_official_or_direct: true
+  require_official_or_direct: false
+
+# 蝦皮真實淨利試算成本參數
+costs:
+  shopee_commission_rate: 0.055     # 蝦皮成交手續費率 (預設 5.5%)
+  payment_processing_rate: 0.02     # 金流服務費率 (預設 2.0%)
+  campaign_addon_rate: 0.02         # 活動加碼費率 (免運/蝦幣回饋等，預設 2.0%)
+  business_tax_rate: 0.05           # 營業稅率 (預設 5.0%，以售價或毛額依設定計算)
+  tax_on_gross_revenue: true        # true: 售價 * 營業稅率 (簡化估計); false: 僅對毛利課稅
+  packaging_and_misc_twd: 15.0      # 單件包材與雜費 (TWD)
+  cross_border_shipping_twd: 0.0    # 跨境運費 (TWD，預留給 1688/淘寶)
+  fx_rate: 1.0                      # 貨源幣別對台幣匯率 (本地為 1.0，RMB 預留 ~4.5)
+
+# 跨平台比對管線參數
+matching:
+  candidates_per_source: 8          # 每個貨源平台取前 N 筆候選商品
+  phash_max_distance: 18            # pHash 最大漢明距離 (0~64，越小越相似)
+  min_price_ratio: 0.35             # 貨源價 / 蝦皮價 最低合理比值 (過濾低價配件錯配)
+  max_price_ratio: 1.15             # 貨源價 / 蝦皮價 最高合理比值 (高於蝦皮太多無套利空間)
+  min_llm_confidence: 0.75          # AI 同款確認最低信心分數
+  enable_llm_verification: true     # 若無 API Key 可暫時設為 false 僅用 pHash + 規則
+
+# 爬蟲與排程設定
+scraper:
+  user_data_dir: './.playwright_profile'
+  headless: false
+  request_delay_sec: [1.5, 3.5]
+  recheck_interval_hours: 12

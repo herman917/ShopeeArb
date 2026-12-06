@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Shopee Arbitrage Capture",
+  "version": "0.1.0",
+  "description": "攔截蝦皮 search_items 與 pdp JSON 並推送到本地套利資料庫",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://shopee.tw/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://shopee.tw/*"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://shopee.tw/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

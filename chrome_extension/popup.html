@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    body { width: 280px; font-family: sans-serif; padding: 12px; margin: 0; }
+    h3 { margin: 0 0 10px; font-size: 15px; }
+    label { display: block; font-size: 12px; margin: 8px 0 4px; color: #444; }
+    input[type="text"] { width: 100%; box-sizing: border-box; padding: 6px; font-size: 12px; }
+    button { margin-top: 10px; width: 100%; padding: 8px; background: #ee4d2d; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    #status { margin-top: 8px; font-size: 12px; color: #188038; }
+  </style>
+</head>
+<body>
+  <h3>蝦皮套利採集器</h3>
+  <label><input type="checkbox" id="enabled" /> 啟用自動攔截並推送</label>
+  <label for="receiverUrl">本地 FastAPI 接收端點：</label>
+  <input type="text" id="receiverUrl" />
+  <button id="saveBtn">儲存設定</button>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
