@@ -12,6 +12,11 @@ if str(ROOT_DIR) not in sys.path:
 
 from src.calculator.profit import calculate_net_profit
 from src.config import CostsConfig, load_config, load_env
+from src.dashboard.demo_data import (
+  import_uploaded_json,
+  import_uploaded_sqlite,
+  load_demo_shopee_items,
+)
 from src.db.models import ArbitrageMatch, ShopeeProduct, ShopeeSKU, SourceProduct
 from src.db.session import db_session, init_db
 from src.matching.pipeline import run_matching_pipeline
@@ -98,6 +103,34 @@ def main() -> None:
     )
 
     st.divider()
+    st.subheader('資料匯入與雲端測試')
+    uploaded_file = st.file_uploader(
+      '上傳蝦皮 JSON 或本機 arbitrage.db',
+      type=['json', 'db', 'sqlite'],
+      help='可上傳從蝦皮攔截到的 search_items/pdp JSON，或本機產生的 arbitrage.db',
+    )
+    if uploaded_file is not None and st.button('匯入上傳檔案', use_container_width=True):
+      raw_bytes = uploaded_file.getvalue()
+      try:
+        if uploaded_file.name.endswith('.json'):
+          parsed_cnt, saved_cnt = import_uploaded_json(raw_bytes)
+          st.success(f'JSON 匯入成功：解析 {parsed_cnt} 筆，寫入 {saved_cnt} 筆商品')
+        else:
+          saved_path = import_uploaded_sqlite(raw_bytes)
+          st.success(f'SQLite 資料庫已匯入至 {saved_path.name}')
+        st.rerun()
+      except Exception as exc:
+        st.error(f'匯入失敗：{exc}')
+
+    if st.button('一鍵載入範例並試跑比對', use_container_width=True):
+      with st.spinner('正在載入範例商品並即時比對 PChome 24h / momo...'):
+        loaded_cnt = load_demo_shopee_items()
+        with db_session() as session:
+          matched_cnt = asyncio.run(run_matching_pipeline(session, config, env))
+      st.success(f'已載入 {loaded_cnt} 筆範例蝦皮商品，完成比對 {matched_cnt} 筆標的')
+      st.rerun()
+
+    st.divider()
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
       if st.button('執行比對管線', use_container_width=True):
@@ -124,6 +157,7 @@ def main() -> None:
   )
 
   with db_session() as session:
+    shopee_total = session.query(ShopeeProduct).count()
     rows = (
       session.query(ArbitrageMatch, ShopeeSKU, ShopeeProduct, SourceProduct)
       .join(ShopeeSKU, ArbitrageMatch.shopee_sku_id == ShopeeSKU.id)
@@ -131,6 +165,8 @@ def main() -> None:
       .join(SourceProduct, ArbitrageMatch.source_product_id == SourceProduct.id)
       .all()
     )
+
+  st.caption(f'資料庫狀態：目前共有 {shopee_total} 筆蝦皮商品、{len(rows)} 筆已配對紀錄')
 
   records = []
   for match, sku, prod, src in rows:

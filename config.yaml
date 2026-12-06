@@ -22,6 +22,7 @@ filters:
   active_price_range_labels:
     - '1000-2000'
     - '2000-3000'
+    - '>3000'
 
   # 目標真實淨利率門檻 (%)
   target_profit_margin_pct: 15.0

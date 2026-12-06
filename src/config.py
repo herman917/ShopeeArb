@@ -98,4 +98,19 @@ def load_config(config_path: str | Path = 'config.yaml') -> AppConfig:
 
 
 def load_env() -> EnvSettings:
-  return EnvSettings()
+  env = EnvSettings()
+  try:
+    import streamlit as st
+
+    if hasattr(st, 'secrets'):
+      if not env.llm_api_key and 'LLM_API_KEY' in st.secrets:
+        env.llm_api_key = str(st.secrets['LLM_API_KEY'])
+      if 'LLM_BASE_URL' in st.secrets:
+        env.llm_base_url = str(st.secrets['LLM_BASE_URL'])
+      if 'LLM_MODEL' in st.secrets:
+        env.llm_model = str(st.secrets['LLM_MODEL'])
+      if not env.database_url and 'DATABASE_URL' in st.secrets:
+        env.database_url = str(st.secrets['DATABASE_URL'])
+  except Exception:
+    pass
+  return env
