@@ -23,23 +23,32 @@
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;
     const msg = event.data;
-    if (!msg || msg.type !== 'SHOPEE_ARBITRAGE_CAPTURE') return;
+    if (!msg) return;
+
+    const isShopee = msg.type === 'SHOPEE_ARBITRAGE_CAPTURE';
+    const isSource = msg.type === 'SOURCE_ARBITRAGE_CAPTURE';
+    if (!isShopee && !isSource) return;
 
     chrome.storage.local.get({ enabled: true, receiverUrl: DEFAULT_ENDPOINT }, async (cfg) => {
       if (!cfg.enabled) return;
+      const baseOrigin = cfg.receiverUrl.replace(/\/api\/.*$/, '');
+      const targetUrl = isShopee
+        ? `${baseOrigin}/api/shopee/ingest`
+        : `${baseOrigin}/api/source/ingest`;
+      const body = isShopee
+        ? { source_url: msg.sourceUrl || '', endpoint: msg.endpoint || '', payload: msg.payload }
+        : { platform: msg.platform, items: msg.items };
+
       try {
-        const res = await fetch(cfg.receiverUrl, {
+        const res = await fetch(targetUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            source_url: msg.sourceUrl || '',
-            endpoint: msg.endpoint || '',
-            payload: msg.payload
-          })
+          body: JSON.stringify(body)
         });
         if (res.ok) {
           const json = await res.json();
-          showToast(`已推送 ${json.saved_count} 筆蝦皮商品至本地資料庫`);
+          const label = isShopee ? '蝦皮' : msg.platform;
+          showToast(`已推送 ${json.saved_count} 筆 ${label} 商品至本地資料庫`);
         }
       } catch (err) {
         showToast('無法連線本地接收端 (請確認 receiver 已啟動)', true);

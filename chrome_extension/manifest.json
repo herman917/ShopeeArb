@@ -1,11 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Shopee Arbitrage Capture",
-  "version": "0.1.0",
-  "description": "攔截蝦皮 search_items 與 pdp JSON 並推送到本地套利資料庫",
+  "version": "0.2.0",
+  "description": "攔截蝦皮與 1688 / 淘寶 / 天貓商品資料並推送到本地套利資料庫",
   "permissions": ["storage"],
   "host_permissions": [
     "https://shopee.tw/*",
+    "https://*.1688.com/*",
+    "https://*.taobao.com/*",
+    "https://*.tmall.com/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
@@ -14,13 +17,23 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://shopee.tw/*"],
+      "matches": [
+        "https://shopee.tw/*",
+        "https://*.1688.com/*",
+        "https://*.taobao.com/*",
+        "https://*.tmall.com/*"
+      ],
       "js": ["inject.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["https://shopee.tw/*"],
+      "matches": [
+        "https://shopee.tw/*",
+        "https://*.1688.com/*",
+        "https://*.taobao.com/*",
+        "https://*.tmall.com/*"
+      ],
       "js": ["content.js"],
       "run_at": "document_start"
     }

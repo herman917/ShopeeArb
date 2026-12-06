@@ -1,6 +1,7 @@
 import pytest
 
 from src.sources.base import StoreType
+from src.sources.iherb import parse_iherb_search_html
 from src.sources.momo import parse_momo_search_results
 from src.sources.pchome import parse_pchome_search_results
 from src.sources.registry import PLATFORM_CATALOG, build_adapters
@@ -63,6 +64,25 @@ async def test_reserved_1688_taobao_adapters():
 def test_platform_registry_multiselect():
   adapters = build_adapters(['pchome24h', 'momo', 'iherb', 'amazon_jp'])
   assert [a.platform_name for a in adapters] == ['pchome24h', 'momo', 'iherb', 'amazon_jp']
+  assert PLATFORM_CATALOG['iherb'].implemented is True
   assert 'pinduoduo' in PLATFORM_CATALOG
   assert 'jd' in PLATFORM_CATALOG
+
+
+def test_parse_iherb_search_html():
+  sample_html = """
+  <div class="product-cell-container" data-product-id="71782">
+    <a class="product-link" href="/pr/california-gold-nutrition-gold-c-1000-mg-240-veggie-capsules/71782" title="California Gold Nutrition Gold C 1000mg 240粒"></a>
+    <div class="product-title">California Gold Nutrition Gold C 1000mg 240粒</div>
+    <span class="price" data-ga-discount-price="480">NT$480</span>
+    <img src="https://cloudinary.images-iherb.com/image/upload/cgn.jpg" />
+  </div>
+  """
+  cands = parse_iherb_search_html(sample_html, limit=5)
+  assert len(cands) == 1
+  assert cands[0].platform == 'iherb'
+  assert cands[0].source_item_id == '71782'
+  assert cands[0].price_twd == 480.0
+  assert cands[0].is_official_or_direct is True
+
 

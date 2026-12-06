@@ -17,20 +17,6 @@ class AmazonJPAdapter(BaseSourceAdapter):
     raise NotImplementedError('Amazon JP Adapter 尚未實作')
 
 
-class IHerbAdapter(BaseSourceAdapter):
-  """預留 iHerb Adapter 介面（保健食品/美妝套利高可行，支援台幣直寄）"""
-
-  platform_name = 'iherb'
-
-  async def search(self, query: str, limit: int = 8) -> List[SourceCandidate]:
-    raise NotImplementedError('iHerb Adapter 尚未實作：可透過 Playwright Stealth 搜尋頁攔截接入')
-
-  async def fetch_item_status(
-    self, source_item_id: str, url: str = ''
-  ) -> Optional[SourceCandidate]:
-    raise NotImplementedError('iHerb Adapter 尚未實作')
-
-
 class TmallAdapter(BaseSourceAdapter):
   """預留天貓 (Tmall) Adapter 介面（高風控，建議走淘寶聯盟 API 或 Chrome Extension 攔截）"""
 

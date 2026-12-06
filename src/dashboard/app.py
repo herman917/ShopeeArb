@@ -136,7 +136,7 @@ def main() -> None:
     selected_platforms = st.multiselect(
       '貨源平台（可複選）',
       options=platform_options,
-      default=['pchome24h', 'momo'],
+      default=['pchome24h', 'momo', 'iherb'],
       format_func=lambda k: PLATFORM_CATALOG[k].label,
     )
     min_margin = st.slider(
