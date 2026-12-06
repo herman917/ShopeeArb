@@ -23,16 +23,114 @@ from src.matching.pipeline import run_matching_pipeline
 from src.scheduler.recheck import recheck_matches_async
 
 
+def _inject_mobile_css() -> None:
+  st.markdown(
+    """
+    <style>
+      .block-container {
+        padding-top: 1.2rem;
+        padding-left: 0.9rem;
+        padding-right: 0.9rem;
+        max-width: 960px;
+      }
+      .arb-card {
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        word-break: break-word;
+        overflow-wrap: anywhere;
+      }
+      .arb-title {
+        font-size: 0.98rem;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 4px;
+      }
+      .arb-sub {
+        font-size: 0.84rem;
+        color: #4b5563;
+        margin-bottom: 8px;
+      }
+      .arb-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 10px;
+        font-size: 0.86rem;
+        margin-bottom: 8px;
+      }
+      .arb-profit {
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: #059669;
+      }
+      .arb-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        background: #eff6ff;
+        color: #1d4ed8;
+        margin-right: 6px;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+  )
+
+
+def _render_mobile_cards(df: pd.DataFrame) -> None:
+  for _, row in df.iterrows():
+    st.markdown(
+      f"""
+      <div class="arb-card">
+        <div class="arb-title">{row['蝦皮商品名稱']}</div>
+        <div class="arb-sub">
+          <span class="arb-badge">{row['貨源平台名稱']}</span>
+          <span class="arb-badge">{row['庫存狀態']}</span>
+          規格：{row['規格(SKU)']}
+        </div>
+        <div class="arb-grid">
+          <div>蝦皮價：<b>${row['蝦皮單價']:,.0f}</b></div>
+          <div>貨源價：<b>${row['貨源單價']:,.0f}</b></div>
+          <div>評價/月銷：<b>{row['蝦皮評價']}★ / {row['月銷量']}</b></div>
+          <div>平台扣費：<b>${row['預估平台扣費']:,.0f}</b></div>
+          <div class="arb-profit">淨利：${row['預估淨利金額']:,.0f}</div>
+          <div class="arb-profit">淨利率：{row['預估淨利率 (%)']:.2f}%</div>
+        </div>
+        <div class="arb-sub">
+          貨源：{row['貨源商品名稱']}<br/>
+          店家：{row['貨源店家類型']}<br/>
+          AI 信心：<b>{row['AI 同款信心分數']:.2f}</b>｜{row['AI 判斷理由']}
+        </div>
+      </div>
+      """,
+      unsafe_allow_html=True,
+    )
+    link_col1, link_col2 = st.columns(2)
+    with link_col1:
+      st.link_button('開啟蝦皮賣場', row['蝦皮連結'], use_container_width=True)
+    with link_col2:
+      st.link_button('開啟貨源頁面', row['貨源連結'], use_container_width=True)
+
+
 def main() -> None:
-  st.set_page_config(page_title='蝦皮選品與跨平台套利監控系統', layout='wide')
+  st.set_page_config(
+    page_title='蝦皮選品與跨平台套利監控系統',
+    layout='centered',
+    initial_sidebar_state='collapsed',
+  )
+  _inject_mobile_css()
   init_db()
   config = load_config()
   env = load_env()
 
-  st.title('蝦皮選品與跨平台套利監控系統 (MVP)')
+  st.title('蝦皮選品與跨平台套利監控')
 
-  with st.sidebar:
-    st.header('篩選與成本參數')
+  # 1. 首頁：篩選與成本參數 (手機直向友善)
+  with st.expander('篩選與成本參數', expanded=True):
     min_margin = st.slider(
       '目標真實淨利率門檻 (%)',
       min_value=0.0,
@@ -40,8 +138,12 @@ def main() -> None:
       value=float(config.filters.target_profit_margin_pct),
       step=1.0,
     )
-    min_price = st.number_input('蝦皮單價下限 (TWD)', min_value=0, value=0, step=100)
-    max_price = st.number_input('蝦皮單價上限 (TWD)', min_value=0, value=50000, step=500)
+    p_col1, p_col2 = st.columns(2)
+    with p_col1:
+      min_price = st.number_input('蝦皮單價下限 (TWD)', min_value=0, value=0, step=100)
+    with p_col2:
+      max_price = st.number_input('蝦皮單價上限 (TWD)', min_value=0, value=50000, step=500)
+
     min_rating = st.slider(
       '蝦皮最低評價星等',
       min_value=0.0,
@@ -60,41 +162,44 @@ def main() -> None:
       value=config.anti_counterfeit.require_official_or_direct,
     )
     only_in_stock = st.checkbox('僅顯示貨源有庫存', value=True)
+    st.button('查詢套利結果', type='primary', use_container_width=True)
 
-    st.divider()
-    st.subheader('即時成本微調')
-    commission_rate = st.number_input(
-      '蝦皮成交手續費率',
-      min_value=0.0,
-      max_value=0.3,
-      value=float(config.costs.shopee_commission_rate),
-      step=0.005,
-      format='%.3f',
-    )
-    payment_rate = st.number_input(
-      '金流服務費率',
-      min_value=0.0,
-      max_value=0.1,
-      value=float(config.costs.payment_processing_rate),
-      step=0.005,
-      format='%.3f',
-    )
-    campaign_rate = st.number_input(
-      '活動加碼費率',
-      min_value=0.0,
-      max_value=0.2,
-      value=float(config.costs.campaign_addon_rate),
-      step=0.005,
-      format='%.3f',
-    )
-    tax_rate = st.number_input(
-      '營業稅率',
-      min_value=0.0,
-      max_value=0.15,
-      value=float(config.costs.business_tax_rate),
-      step=0.01,
-      format='%.2f',
-    )
+  with st.expander('即時成本微調', expanded=False):
+    c_col1, c_col2 = st.columns(2)
+    with c_col1:
+      commission_rate = st.number_input(
+        '蝦皮成交手續費率',
+        min_value=0.0,
+        max_value=0.3,
+        value=float(config.costs.shopee_commission_rate),
+        step=0.005,
+        format='%.3f',
+      )
+      campaign_rate = st.number_input(
+        '活動加碼費率',
+        min_value=0.0,
+        max_value=0.2,
+        value=float(config.costs.campaign_addon_rate),
+        step=0.005,
+        format='%.3f',
+      )
+    with c_col2:
+      payment_rate = st.number_input(
+        '金流服務費率',
+        min_value=0.0,
+        max_value=0.1,
+        value=float(config.costs.payment_processing_rate),
+        step=0.005,
+        format='%.3f',
+      )
+      tax_rate = st.number_input(
+        '營業稅率',
+        min_value=0.0,
+        max_value=0.15,
+        value=float(config.costs.business_tax_rate),
+        step=0.01,
+        format='%.2f',
+      )
     packaging_twd = st.number_input(
       '單件包材與雜費 (TWD)',
       min_value=0.0,
@@ -102,8 +207,8 @@ def main() -> None:
       step=5.0,
     )
 
-    st.divider()
-    st.subheader('資料匯入與雲端測試')
+  # 2. 資料匯入與測試操作 (直接放在首頁)
+  with st.expander('資料匯入、比對與重檢', expanded=False):
     uploaded_file = st.file_uploader(
       '上傳蝦皮 JSON 或本機 arbitrage.db',
       type=['json', 'db', 'sqlite'],
@@ -130,15 +235,14 @@ def main() -> None:
       st.success(f'已載入 {loaded_cnt} 筆範例蝦皮商品，完成比對 {matched_cnt} 筆標的')
       st.rerun()
 
-    st.divider()
-    col_btn1, col_btn2 = st.columns(2)
-    with col_btn1:
+    op_col1, op_col2 = st.columns(2)
+    with op_col1:
       if st.button('執行比對管線', use_container_width=True):
         with st.spinner('正在比對貨源與計算淨利...'):
           with db_session() as session:
             updated = asyncio.run(run_matching_pipeline(session, config, env))
         st.success(f'比對完成，更新 {updated} 筆套利標的')
-    with col_btn2:
+    with op_col2:
       if st.button('Re-check 價格庫存', use_container_width=True):
         with st.spinner('正在向貨源平台確認最新價格與庫存...'):
           with db_session() as session:
@@ -207,29 +311,38 @@ def main() -> None:
 
   df = pd.DataFrame(records)
 
-  col1, col2, col3 = st.columns(3)
-  col1.metric('符合條件套利標的數', len(df))
-  col2.metric(
-    '平均真實淨利率 (%)',
-    f"{df['預估淨利率 (%)'].mean():.2f}%" if not df.empty else '0.00%',
+  m_col1, m_col2, m_col3 = st.columns(3)
+  m_col1.metric('符合標的數', len(df))
+  m_col2.metric(
+    '平均淨利率',
+    f"{df['預估淨利率 (%)'].mean():.1f}%" if not df.empty else '0.0%',
   )
-  col3.metric(
-    '最高單件預估淨利 (TWD)',
-    f"{df['預估淨利金額'].max():.0f}" if not df.empty else '0',
+  m_col3.metric(
+    '最高單件淨利',
+    f"${df['預估淨利金額'].max():.0f}" if not df.empty else '$0',
   )
 
   if df.empty:
-    st.info('目前資料庫尚無符合條件的套利標的。請先透過 Chrome Extension 或 CLI 採集蝦皮商品，再執行比對管線。')
+    st.info('目前尚無符合條件的套利標的。請展開上方「資料匯入、比對與重檢」，點擊「一鍵載入範例並試跑比對」或上傳資料。')
   else:
     df = df.sort_values(by='預估淨利率 (%)', ascending=False).reset_index(drop=True)
-    st.dataframe(
-      df,
-      use_container_width=True,
-      column_config={
-        '蝦皮連結': st.column_config.LinkColumn('蝦皮連結'),
-        '貨源連結': st.column_config.LinkColumn('貨源連結'),
-      },
+    view_mode = st.radio(
+      '結果顯示方式',
+      options=['卡片檢視 (手機直向推薦)', '表格檢視'],
+      horizontal=True,
     )
+
+    if view_mode.startswith('卡片'):
+      _render_mobile_cards(df)
+    else:
+      st.dataframe(
+        df,
+        use_container_width=True,
+        column_config={
+          '蝦皮連結': st.column_config.LinkColumn('蝦皮連結'),
+          '貨源連結': st.column_config.LinkColumn('貨源連結'),
+        },
+      )
 
     exp1, exp2 = st.columns(2)
     with exp1:
